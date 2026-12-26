@@ -56,7 +56,9 @@ Imported candidates with `low` or `none` reconstruction confidence are not build
 meaningful task, a repository base, a reference patch, at least one behavioral verification command, and an
 environment supported by the inferred command/runtime contract. These are deterministic gates, not model votes.
 
-Codex subagent and fork sessions retain `parent_session_id` and `agent_path` lineage. They are excluded from the
+Codex subagent and fork sessions retain `parent_session_id` and `agent_path` when available. A source such as
+`{"subagent": "review"}` identifies a nested session even without a separate `thread_source` field, but does
+not identify a parent or agent path. Nested sessions are excluded from the
 default candidate surface to avoid treating one orchestrated review as several independent real-world tasks, but
 remain available through the explicit all-candidates view.
 
