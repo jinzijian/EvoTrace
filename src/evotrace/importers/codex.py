@@ -123,18 +123,22 @@ def import_codex(path: Path, store: Store) -> tuple[Path, Dict[str, Any]]:
     task = next((message for message in user_messages if task_is_meaningful(message)), "")
     raw_source = metadata.get("source")
     source_details = raw_source if isinstance(raw_source, dict) else {}
-    subagent = ((source_details.get("subagent") or {}).get("thread_spawn") or {})
+    # Codex also serializes unit variants such as review and compact as strings.
+    subagent = source_details.get("subagent")
+    spawn = subagent.get("thread_spawn") if isinstance(subagent, dict) else None
+    if not isinstance(spawn, dict):
+        spawn = {}
     parent_session_id = (
         metadata.get("parent_thread_id")
         or metadata.get("forked_from_id")
-        or subagent.get("parent_thread_id")
+        or spawn.get("parent_thread_id")
     )
     source_metadata = {
         key: value
         for key, value in {
-            "thread_source": metadata.get("thread_source"),
+            "thread_source": metadata.get("thread_source") or ("subagent" if subagent else None),
             "parent_session_id": parent_session_id,
-            "agent_path": metadata.get("agent_path") or subagent.get("agent_path"),
+            "agent_path": metadata.get("agent_path") or spawn.get("agent_path"),
         }.items()
         if value
     }

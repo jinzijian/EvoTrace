@@ -44,6 +44,39 @@ class HistoryTests(unittest.TestCase):
                 {("codex", "session"), ("codex", "prompt_history"), ("claude", "session")},
             )
 
+    def test_codex_subagent_variants_do_not_interrupt_batch_import(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sources = {
+                "main": "cli",
+                "review": {"subagent": "review"},
+                "child": {
+                    "subagent": {
+                        "thread_spawn": {"parent_thread_id": "main", "agent_path": "/root/test"}
+                    }
+                },
+            }
+            for name, source in sources.items():
+                make_jsonl(
+                    root / "sessions" / f"{name}.jsonl",
+                    [{"type": "session_meta", "payload": {"id": name, "source": source}}],
+                )
+            store = Store(root / "store")
+            with patch.dict(os.environ, {"CODEX_HOME": str(root)}):
+                imported = import_discovered_history(store, source="codex")
+
+            self.assertEqual(imported.processed_files, 3)
+            _, child = store.load_session("codex-child")
+            self.assertEqual(child["source"]["parent_session_id"], "main")
+            self.assertEqual(child["source"]["agent_path"], "/root/test")
+            mine_store(store)
+            nested = {
+                item["session_id"]
+                for item in store.list_candidates()
+                if "nested_subagent" in item["labels"]
+            }
+            self.assertEqual(nested, {"codex-review", "codex-child"})
+
     def test_rich_codex_session_wins_over_prompt_history_and_import_is_incremental(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
